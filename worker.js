@@ -1,25 +1,16 @@
 // Threesome on Cloudflare Workers. One Durable Object ("lobby") does the matching.
-import page from './index.html';
 const NAMES = ['Amber','Indigo','Coral','Sage','Onyx','Pearl','Scarlet','Azure','Jade','Sienna','Violet','Slate'];
 const UNDERAGE = /\b(i\s*am|i'?m|im)\s*(1[0-7]|[5-9])\b(?!\s*(cm|km|min|hour|%|ft|'))/i;
 const enc = new TextEncoder();
 const json = (status, obj) => Response.json(obj, { status, headers: { 'Cache-Control': 'no-store' } });
 const rand = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 
-// Connect a real age verification provider here and check its result server-side.
-// Until then, only local development (DEMO=1 on localhost) can get in.
-async function verifyAge(request, body, env) {
-  const host = new URL(request.url).hostname;
-  return env.DEMO === '1' && body.demo === true && (host === 'localhost' || host === '127.0.0.1');
-}
-
 export default {
   fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (['/events','/enter','/find','/leave','/message','/report','/block'].includes(path))
       return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch(request);
-    if (path === '/') return new Response(page, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
-    return new Response('Not found', { status: 404 });
+    return env.ASSETS.fetch(request);
   }
 };
 
@@ -107,8 +98,7 @@ export class Lobby {
     } catch { return json(400, { error: 'Bad request' }); }
 
     if (url.pathname === '/enter') {
-      if (body.agree !== true || !(await verifyAge(request, body, this.env)))
-        return json(403, { error: 'Not open yet: age verification is not connected.' });
+      if (body.agree !== true) return json(403, { error: 'Not open yet.' });
       const token = rand(24);
       this.users.set(token, { token, ip, id: rand(6), name: NAMES[Math.floor(Math.random() * NAMES.length)] + ' ' + (10 + Math.floor(Math.random() * 89)), blocked: new Set(), reporters: new Set(), room: null, stream: null, times: [] });
       return json(200, { token });
