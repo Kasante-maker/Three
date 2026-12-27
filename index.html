@@ -8,15 +8,11 @@ body{font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;background:radial
 main{width:100%;max-width:640px;display:flex;flex-direction:column;min-height:0}
 [hidden]{display:none!important}
 .center{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;gap:16px;overflow:auto}
-.logo{display:flex}.logo i{width:44px;height:44px;border-radius:50%;background:var(--grad);margin-left:-14px;border:3px solid var(--bg)}
-h1{font-size:2.4rem;letter-spacing:-.03em}p{color:var(--mute);max-width:380px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;width:100%;max-width:380px;text-align:left}
-label{display:flex;gap:10px;font-size:.92rem}input[type=checkbox]{width:20px;height:20px;accent-color:var(--a);flex:none}
+h2{font-size:1.6rem;letter-spacing:-.02em}p{color:var(--mute);max-width:380px}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:10px 18px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 button.primary{background:var(--grad);border:0;font-weight:600}
 button:disabled{opacity:.4;cursor:default}
-.wide{width:100%;margin-top:14px}
 .spin{width:52px;height:52px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--a);animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
 header{display:flex;align-items:center;gap:8px;padding:12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .chip{padding:5px 12px;font-size:.85rem}header .next{margin-left:auto}
@@ -31,18 +27,7 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
 dialog::backdrop{background:#000a}dialog button{width:100%;margin-top:8px}
 </style></head><body><main>
 
-<section id="gate" class="center">
-  <div class="logo"><i></i><i></i><i></i></div>
-  <h1>Threesome</h1>
-  <p>Anonymous three-way chat with people around the world. Adults only. No signup.</p>
-  <div class="card">
-    <label><input type="checkbox" id="agree"><span>I am 18 or older. I will treat others with respect.</span></label>
-    <button class="primary wide" id="enter" disabled>Verify my age (demo)</button>
-  </div>
-  <p id="err" role="alert"></p>
-</section>
-
-<section id="lobby" class="center" hidden>
+<section id="lobby" class="center">
   <div id="spin" class="spin" hidden></div>
   <h2 id="status">You're in</h2>
   <p id="sub">We'll put you in a room with two other people.</p>
@@ -69,7 +54,7 @@ dialog::backdrop{background:#000a}dialog button{width:100%;margin-top:8px}
 <script>
 const $ = id => document.getElementById(id);
 let token, me, target;
-const show = id => ['gate','lobby','room'].forEach(s => $(s).hidden = s !== id);
+const show = id => ['lobby','room'].forEach(s => $(s).hidden = s !== id);
 async function api(path, data = {}) {
   const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token, ...data})});
   const j = await r.json().catch(() => ({}));
@@ -100,11 +85,12 @@ function listen() {
   on('ended', d => lobby('Room closed', d.reason, false));
   on('banned', () => { es.close(); lobby('Access removed', 'Your session was ended for safety reasons.', false); $('find').hidden = true; });
 }
-$('agree').onchange = e => $('enter').disabled = !e.target.checked;
-$('enter').onclick = async () => {
-  try { token = (await api('/enter', {agree:true, demo:true})).token; listen(); lobby("You're in", "We'll put you in a room with two other people.", false); }
-  catch (e) { $('err').textContent = e.message; }
-};
+(async function boot() {
+  try {
+    token = (await api('/enter', {agree:true})).token;
+    listen(); lobby("You're in", "We'll put you in a room with two other people.", false);
+  } catch (e) { lobby('Problem', e.message, false); $('find').hidden = true; }
+})();
 const fail = e => $('room').hidden ? lobby('Problem', e.message, false) : add('note', e.message);
 $('find').onclick = () => api('/find').catch(fail);
 $('next').onclick = () => api('/find').catch(fail);
